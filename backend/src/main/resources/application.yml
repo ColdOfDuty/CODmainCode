@@ -1,16 +1,27 @@
 spring:
-  application:
-    name: coldchain-api
-
+  application.name: coldchain-api
+  profiles.default: local
+  jackson.deserialization.fail-on-unknown-properties: true
+  kafka:
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 5000
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      properties:
+        max.poll.records: 20
+    listener.ack-mode: record
 server:
   address: ${SERVER_ADDRESS:127.0.0.1}
   port: ${SERVER_PORT:8080}
-
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health
-  endpoint:
-    health:
-      show-details: never
+springdoc.swagger-ui.url: /contracts/openapi.yaml
+management.endpoints.web.exposure.include: health
+logging.level.org.apache.kafka: WARN
+cod:
+  bridge: ${COD_BRIDGE:cod-local-bridge}
+  mqtt: ${COD_MQTT:tcp://127.0.0.1:11883}
+  td: ${COD_TD:http://127.0.0.1:16041}
+  td-password: ${COD_TD_PASSWORD:taosdata}

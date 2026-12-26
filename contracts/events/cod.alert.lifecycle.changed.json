@@ -1,0 +1,22 @@
+{
+  "eventId": "event-a",
+  "schemaVersion": "1.0",
+  "tenantId": "demo",
+  "requestId": "req-001",
+  "occurredAt": "2026-12-06T01:10:00.000Z",
+  "eventType": "cod.alert.lifecycle.changed",
+  "payload": {
+    "alertId": "alert-a",
+    "batchId": "batch-a",
+    "stageId": "stage-a",
+    "tenantId": "demo",
+    "ruleName": "TEMPERATURE",
+    "severity": "SEVERE",
+    "status": "OPEN",
+    "triggeredAt": "2026-12-06T01:10:00.000Z",
+    "recoveredAt": null,
+    "peak": 11,
+    "overMs": 6100,
+    "live": 1
+  }
+}

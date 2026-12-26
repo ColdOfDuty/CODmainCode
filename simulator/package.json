@@ -1,0 +1,13 @@
+{
+  "name": "cod-simulator",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node device.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "mqtt": "^5.10.4",
+    "mqtt-packet": "^9.0.2"
+  }
+}

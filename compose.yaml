@@ -1,32 +1,138 @@
+name: coldofduty
 services:
   backend:
+    profiles: [apps]
     image: maven:3.9.11-eclipse-temurin-24
     working_dir: /app
-    command: ["mvn", "spring-boot:run"]
+    command: ["java","-jar","api.jar"]
     environment:
-      SERVER_ADDRESS: "0.0.0.0"
-    ports:
-      - "127.0.0.1:8080:8080"
+      SERVER_ADDRESS: 0.0.0.0
+      COD_MYSQL: mysql:3306
+      COD_DB_PASSWORD: ${COD_DB_PASSWORD:-cod-dev}
+      COD_REDIS: redis
+      COD_REDIS_PORT: 6379
+      COD_KAFKA: kafka:9092
+      COD_TD: http://tdengine:6041
+      COD_MQTT: tcp://gateway:1883
+      COD_BRIDGE: ${COD_BRIDGE:-cod-local-bridge}
+    ports: ["127.0.0.1:8080:8080"]
     volumes:
-      - ./backend:/app
-      - maven-cache:/root/.m2
-      - backend-target:/app/target
-
+      - ./backend/target/coldchain-api-0.1.0-SNAPSHOT.jar:/app/api.jar:ro
+    depends_on:
+      mysql: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+      tdengine: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      gateway: {condition: service_healthy}
   frontend:
-    image: node:22-bookworm-slim
+    profiles: [apps]
+    image: node:22-alpine
     working_dir: /app
-    command: ["sh", "-c", "npm ci && npm run dev -- --host 0.0.0.0"]
+    command: ["sh","-c","npm ci && npm run dev -- --host 0.0.0.0"]
     environment:
-      BACKEND_URL: "http://backend:8080"
-    ports:
-      - "127.0.0.1:5173:5173"
+      BACKEND_URL: http://backend:8080
+    ports: ["127.0.0.1:5173:5173"]
     volumes:
       - ./frontend:/app
       - npm-dependencies:/app/node_modules
+    depends_on: [backend]
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: cod
+      MYSQL_USER: cod
+      MYSQL_PASSWORD: ${COD_DB_PASSWORD:-cod-dev}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-cod-root-dev}
+      TZ: UTC
+    ports: ["127.0.0.1:13306:3306"]
+    volumes: ["mysql:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD-SHELL","mysql -ucod -p$$MYSQL_PASSWORD cod -e 'SELECT 1'"]
+      interval: 5s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    ports: ["127.0.0.1:16379:6379"]
+    volumes: ["redis:/data"]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 5s
+  kafka:
+    image: apache/kafka:3.9.1
+    hostname: kafka
+    ports: ["127.0.0.1:19092:19092"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,EXTERNAL://:19092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://127.0.0.1:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes: ["kafka:/var/lib/kafka/data"]
+    healthcheck:
+      test: ["CMD-SHELL","/opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list"]
+      interval: 15s
+      retries: 12
+  tdengine:
+    image: tdengine/tdengine:3.3.6.0
+    hostname: tdengine
+    environment:
+      TAOS_FQDN: tdengine
+      TZ: UTC
+    ports: ["127.0.0.1:16041:6041"]
+    volumes: ["td:/var/lib/taos"]
+    healthcheck:
+      test: ["CMD-SHELL","taos -s 'show databases' | grep information_schema"]
+      interval: 10s
+      retries: 12
+  mqtt-init:
+    image: node:22-alpine
+    command: chown 1000:1000 /data
+    volumes: ["bifro:/data"]
+  bifromq:
     depends_on:
-      - backend
-
+      mqtt-init:
+        condition: service_completed_successfully
+    image: bifromq/bifromq@sha256:694267911ce47db237bf1620b62b6461a3b03c84b4fc244e145273231cb79715
+    networks: [mqtt]
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:ActiveProcessorCount=2"
+    volumes: ["bifro:/home/bifromq/data"]
+    healthcheck:
+      test: ["CMD","bash","-c","echo > /dev/tcp/127.0.0.1/1883"]
+      interval: 15s
+      retries: 15
+  gateway:
+    image: node:22-alpine
+    networks: [mqtt, default]
+    depends_on: [bifromq]
+    ports: ["127.0.0.1:11883:1883"]
+    volumes:
+      - ./infrastructure/gateway.cjs:/app/gateway.cjs:ro
+      - ./simulator/node_modules:/app/node_modules:ro
+    environment:
+      COD_BRIDGE: ${COD_BRIDGE:-cod-local-bridge}
+      API: ${COD_GATEWAY_API:-http://host.docker.internal:8080}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    command: node /app/gateway.cjs
+    healthcheck:
+      test: ["CMD","node","-e","require('net').connect(1883,'127.0.0.1').on('connect',()=>process.exit(0))"]
+      interval: 10s
+networks:
+  mqtt:
+    internal: true
 volumes:
-  maven-cache:
-  backend-target:
   npm-dependencies:
+  mysql:
+  td:
+  redis:
+  kafka:
+  bifro:

@@ -1,0 +1,26 @@
+{
+  "eventId": "event-a",
+  "schemaVersion": "1.0",
+  "tenantId": "demo",
+  "requestId": "req-001",
+  "occurredAt": "2026-12-06T01:10:00.000Z",
+  "eventType": "cod.iot.telemetry.accepted",
+  "payload": {
+    "messageId": "msg-001",
+    "deviceId": "truck-01",
+    "sampledAt": "2026-12-06T01:10:00.000Z",
+    "schemaVersion": "1.0",
+    "isBackfill": false,
+    "sourceType": "SIMULATOR",
+    "measurements": {
+      "temperature": 4.5,
+      "humidity": 65.2,
+      "doorStatus": "CLOSED",
+      "batteryPct": 90
+    },
+    "probeId": "truck-01",
+    "productId": "p1",
+    "quality": "VALID",
+    "receivedAt": "2026-12-06T01:10:00.000Z"
+  }
+}

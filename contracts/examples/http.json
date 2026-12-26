@@ -1,0 +1,1083 @@
+[
+  {
+    "label": "产品列表",
+    "method": "GET",
+    "url": "/api/v1/iot/product",
+    "headers": {
+      "Authorization": "Bearer <token>"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": [
+        {
+          "tenantId": "demo",
+          "productId": "p1",
+          "name": "温湿度探头",
+          "minTemp": -50,
+          "maxTemp": 100,
+          "modelVersion": 1,
+          "enabled": 1
+        }
+      ]
+    }
+  },
+  {
+    "label": "新建温湿度产品",
+    "method": "POST",
+    "url": "/api/v1/iot/product",
+    "headers": {
+      "Authorization": "Bearer <token>",
+      "Idempotency-Key": "cod-write-1"
+    },
+    "body": {
+      "name": "鲜奶",
+      "minTemp": 2,
+      "maxTemp": 8
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "tenantId": "demo",
+        "productId": "p1",
+        "name": "温湿度探头",
+        "minTemp": -50,
+        "maxTemp": 100,
+        "modelVersion": 1,
+        "enabled": 1
+      }
+    }
+  },
+  {
+    "label": "赋能产品",
+    "method": "POST",
+    "url": "/api/v1/iot/product/empower/p1",
+    "headers": {
+      "Authorization": "Bearer <token>",
+      "Idempotency-Key": "cod-write-2"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "tenantId": "demo",
+        "productId": "p1",
+        "name": "温湿度探头",
+        "minTemp": -50,
+        "maxTemp": 100,
+        "modelVersion": 1,
+        "enabled": 1,
+        "tableName": "cod.m_p1_v1"
+      }
+    }
+  },
+  {
+    "label": "设备列表与影子",
+    "method": "GET",
+    "url": "/api/v1/iot/device",
+    "headers": {
+      "Authorization": "Bearer <token>"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": [
+        {
+          "tenantId": "demo",
+          "deviceId": "truck-01",
+          "kind": "DIRECT",
+          "productId": "p1",
+          "gatewayId": null,
+          "validUntil": "2027-12-30T00:00:00Z",
+          "shadow": {
+            "messageId": "msg-001",
+            "deviceId": "truck-01",
+            "sampledAt": "2026-12-06T01:10:00.000Z",
+            "schemaVersion": "1.0",
+            "isBackfill": false,
+            "sourceType": "SIMULATOR",
+            "measurements": {
+              "temperature": 4.5,
+              "humidity": 65.2,
+              "doorStatus": "CLOSED",
+              "batteryPct": 90
+            },
+            "probeId": "truck-01",
+            "productId": "p1",
+            "quality": "VALID",
+            "receivedAt": "2026-12-06T01:10:00.000Z",
+            "online": true
+          }
+        }
+      ]
+    }
+  },
+  {
+    "label": "登记设备",
+    "method": "POST",
+    "url": "/api/v1/iot/device",
+    "headers": {
+      "Authorization": "Bearer <token>",
+      "Idempotency-Key": "cod-write-4"
+    },
+    "body": {
+      "deviceId": "truck-01",
+      "productId": "p1",
+      "kind": "DIRECT",
+      "secret": "probe-demo"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "tenantId": "demo",
+        "deviceId": "truck-01",
+        "kind": "DIRECT",
+        "productId": "p1",
+        "gatewayId": null,
+        "validUntil": "2027-12-30T00:00:00Z"
+      }
+    }
+  },
+  {
+    "label": "设备影子",
+    "method": "GET",
+    "url": "/api/v1/iot/shadow/truck-01",
+    "headers": {
+      "Authorization": "Bearer <token>"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "messageId": "msg-001",
+        "deviceId": "truck-01",
+        "sampledAt": "2026-12-06T01:10:00.000Z",
+        "schemaVersion": "1.0",
+        "isBackfill": false,
+        "sourceType": "SIMULATOR",
+        "measurements": {
+          "temperature": 4.5,
+          "humidity": 65.2,
+          "doorStatus": "CLOSED",
+          "batteryPct": 90
+        },
+        "probeId": "truck-01",
+        "productId": "p1",
+        "quality": "VALID",
+        "receivedAt": "2026-12-06T01:10:00.000Z",
+        "online": true
+      }
+    }
+  },
+  {
+    "label": "历史采样",
+    "method": "POST",
+    "url": "/api/v1/tdengine/telemetry/range",
+    "headers": {
+      "Authorization": "Bearer <token>"
+    },
+    "body": {
+      "deviceId": "truck-01",
+      "startTime": "2026-12-06T01:00:00Z",
+      "endTime": "2026-12-06T02:00:00Z"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": [
+        {
+          "deviceId": "truck-01",
+          "sampledAt": "2026-12-06T01:10:00.000Z",
+          "messageId": "msg-001",
+          "receivedAt": "2026-12-06T01:10:00.000Z",
+          "quality": "VALID",
+          "isBackfill": false,
+          "sourceType": "SIMULATOR",
+          "temperature": 4.5,
+          "humidity": 65.2,
+          "doorStatus": "CLOSED",
+          "batteryPct": 90
+        }
+      ]
+    }
+  },
+  {
+    "label": "资产及绑定列表",
+    "method": "GET",
+    "url": "/api/v1/coldchain/assets",
+    "headers": {
+      "Authorization": "Bearer <token>"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": [
+        {
+          "tenantId": "demo",
+          "name": "一号冷库",
+          "assetId": "warehouse",
+          "kind": "WAREHOUSE",
+          "bindings": [
+            {
+              "assetId": "warehouse",
+              "deviceId": "warehouse-01",
+              "startTime": "2026-12-06T01:10:00.000Z",
+              "endTime": null,
+              "live": 1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "label": "登记资产",
+    "method": "POST",
+    "url": "/api/v1/coldchain/assets",
+    "headers": {
+      "Authorization": "Bearer <token>",
+      "Idempotency-Key": "cod-write-8"
+    },
+    "body": {
+      "name": "鲜奶",
+      "kind": "WAREHOUSE"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "tenantId": "demo",
+        "name": "一号冷库",
+        "assetId": "warehouse",
+        "kind": "WAREHOUSE"
+      }
+    }
+  },
+  {
+    "label": "绑定探头",
+    "method": "POST",
+    "url": "/api/v1/coldchain/assets/bindings",
+    "headers": {
+      "Authorization": "Bearer <token>",
+      "Idempotency-Key": "cod-write-9"
+    },
+    "body": {
+      "assetId": "warehouse",
+      "deviceId": "truck-01"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "assetId": "warehouse",
+        "deviceId": "warehouse-01",
+        "startTime": "2026-12-06T01:10:00.000Z",
+        "endTime": null,
+        "live": 1
+      }
+    }
+  },
+  {
+    "label": "策略列表",
+    "method": "GET",
+    "url": "/api/v1/coldchain/policies",
+    "headers": {
+      "Authorization": "Bearer <token>"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": [
+        {
+          "tenantId": "demo",
+          "name": "快速演示",
+          "policyId": "demo-fast",
+          "minTemp": 2,
+          "maxTemp": 8,
+          "durationSec": 6,
+          "recoverSec": 4,
+          "maxGapSec": 8,
+          "coveragePct": 60,
+          "policyVersion": 1
+        }
+      ]
+    }
+  },
+  {
+    "label": "发布策略",
+    "method": "POST",
+    "url": "/api/v1/coldchain/policies",
+    "headers": {
+      "Authorization": "Bearer <token>",
+      "Idempotency-Key": "cod-write-11"
+    },
+    "body": {
+      "name": "鲜奶",
+      "minTemp": 2,
+      "maxTemp": 8,
+      "durationSec": 6,
+      "recoverSec": 4,
+      "maxGapSec": 8,
+      "coveragePct": 60
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "tenantId": "demo",
+        "name": "快速演示",
+        "policyId": "demo-fast",
+        "minTemp": 2,
+        "maxTemp": 8,
+        "durationSec": 6,
+        "recoverSec": 4,
+        "maxGapSec": 8,
+        "coveragePct": 60,
+        "policyVersion": 1
+      }
+    }
+  },
+  {
+    "label": "批次列表",
+    "method": "GET",
+    "url": "/api/v1/coldchain/batches",
+    "headers": {
+      "Authorization": "Bearer <token>"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": [
+        {
+          "batchId": "batch-a",
+          "tenantId": "demo",
+          "policyId": "demo-fast",
+          "name": "鲜奶",
+          "quantity": 20,
+          "version": 0,
+          "status": "CREATED",
+          "traceCode": "COD-batch-a",
+          "createdAt": "2026-12-06T01:10:00.000Z"
+        }
+      ]
+    }
+  },
+  {
+    "label": "创建批次",
+    "method": "POST",
+    "url": "/api/v1/coldchain/batches",
+    "headers": {
+      "Authorization": "Bearer <token>",
+      "Idempotency-Key": "cod-write-13"
+    },
+    "body": {
+      "name": "鲜奶",
+      "quantity": 20,
+      "policyId": "demo-fast"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "batchId": "batch-a",
+        "tenantId": "demo",
+        "policyId": "demo-fast",
+        "name": "鲜奶",
+        "quantity": 20,
+        "version": 0,
+        "status": "CREATED",
+        "traceCode": "COD-batch-a",
+        "createdAt": "2026-12-06T01:10:00.000Z"
+      }
+    }
+  },
+  {
+    "label": "批次及阶段",
+    "method": "GET",
+    "url": "/api/v1/coldchain/batches/batch-a",
+    "headers": {
+      "Authorization": "Bearer <token>"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "batch": {
+          "batchId": "batch-a",
+          "tenantId": "demo",
+          "policyId": "demo-fast",
+          "name": "鲜奶",
+          "quantity": 20,
+          "version": 2,
+          "status": "LOADED",
+          "traceCode": "COD-batch-a",
+          "createdAt": "2026-12-06T01:10:00.000Z"
+        },
+        "stages": [
+          {
+            "stageId": "stage-a",
+            "batchId": "batch-a",
+            "kind": "TRUCK",
+            "assetId": "truck",
+            "startTime": "2026-12-06T01:10:00.000Z",
+            "endTime": null,
+            "live": 1,
+            "probes": [
+              "truck-01"
+            ]
+          }
+        ],
+        "timeline": [
+          {
+            "id": "handoff-a",
+            "actor": "admin",
+            "action": "LOADED",
+            "createdAt": "2026-12-06T01:10:00.000Z",
+            "batchId": "batch-a",
+            "details": {
+              "quantity": 20,
+              "temperature": 4,
+              "seal": "INTACT",
+              "sender": "张三",
+              "receiver": "李四"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "label": "入库或装车",
+    "method": "POST",
+    "url": "/api/v1/coldchain/batches/batch-a/handoffs",
+    "headers": {
+      "Authorization": "Bearer <token>",
+      "Idempotency-Key": "cod-write-15"
+    },
+    "body": {
+      "version": 0,
+      "action": "INBOUND",
+      "assetId": "warehouse",
+      "quantity": 20,
+      "temperature": 4.5,
+      "seal": "INTACT"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "batchId": "batch-a",
+        "tenantId": "demo",
+        "policyId": "demo-fast",
+        "name": "鲜奶",
+        "quantity": 20,
+        "version": 1,
+        "status": "IN_WAREHOUSE",
+        "traceCode": "COD-batch-a",
+        "createdAt": "2026-12-06T01:10:00.000Z"
+      }
+    }
+  },
+  {
+    "label": "运输记录",
+    "method": "GET",
+    "url": "/api/v1/coldchain/trips",
+    "headers": {
+      "Authorization": "Bearer <token>"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": [
+        {
+          "tripId": "trip-a",
+          "tenantId": "demo",
+          "batchId": "batch-a",
+          "assetId": "truck",
+          "driver": "陈师傅",
+          "status": "READY",
+          "events": [
+            {
+              "id": "ev-a",
+              "tripId": "trip-a",
+              "action": "DEPART",
+              "createdAt": "2026-12-06T01:10:00.000Z"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "label": "创建运输任务",
+    "method": "POST",
+    "url": "/api/v1/coldchain/trips",
+    "headers": {
+      "Authorization": "Bearer <token>",
+      "Idempotency-Key": "cod-write-17"
+    },
+    "body": {
+      "version": 1,
+      "batchId": "batch-a",
+      "assetId": "truck",
+      "driver": "陈师傅"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "tripId": "trip-a",
+        "tenantId": "demo",
+        "batchId": "batch-a",
+        "assetId": "truck",
+        "driver": "陈师傅",
+        "status": "READY"
+      }
+    }
+  },
+  {
+    "label": "发车或到店",
+    "method": "POST",
+    "url": "/api/v1/coldchain/trips/batch-a/events",
+    "headers": {
+      "Authorization": "Bearer <token>",
+      "Idempotency-Key": "cod-write-18"
+    },
+    "body": {
+      "version": 2,
+      "action": "DEPART"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "batchId": "batch-a",
+        "tenantId": "demo",
+        "policyId": "demo-fast",
+        "name": "鲜奶",
+        "quantity": 20,
+        "version": 3,
+        "status": "IN_TRANSIT",
+        "traceCode": "COD-batch-a",
+        "createdAt": "2026-12-06T01:10:00.000Z"
+      }
+    }
+  },
+  {
+    "label": "门店验收",
+    "method": "POST",
+    "url": "/api/v1/coldchain/batches/batch-a/receipts",
+    "headers": {
+      "Authorization": "Bearer <token>",
+      "Idempotency-Key": "cod-write-19"
+    },
+    "body": {
+      "version": 4,
+      "quantity": 20,
+      "temperature": 4.5,
+      "seal": "INTACT",
+      "assetId": "store"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "batchId": "batch-a",
+        "tenantId": "demo",
+        "policyId": "demo-fast",
+        "name": "鲜奶",
+        "quantity": 20,
+        "version": 5,
+        "status": "WAIT_REVIEW",
+        "traceCode": "COD-batch-a",
+        "createdAt": "2026-12-06T01:10:00.000Z",
+        "risks": [
+          "OPEN_ALERT"
+        ]
+      }
+    }
+  },
+  {
+    "label": "质控复核",
+    "method": "POST",
+    "url": "/api/v1/coldchain/batches/batch-a/receipts/review",
+    "headers": {
+      "Authorization": "Bearer <token>",
+      "Idempotency-Key": "cod-write-20"
+    },
+    "body": {
+      "version": 5,
+      "decision": "APPROVE",
+      "note": "已核对温度记录",
+      "assetId": "store"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "batchId": "batch-a",
+        "tenantId": "demo",
+        "policyId": "demo-fast",
+        "name": "鲜奶",
+        "quantity": 20,
+        "version": 6,
+        "status": "IN_CABINET",
+        "traceCode": "COD-batch-a",
+        "createdAt": "2026-12-06T01:10:00.000Z"
+      }
+    }
+  },
+  {
+    "label": "出柜归档",
+    "method": "POST",
+    "url": "/api/v1/coldchain/batches/batch-a/complete",
+    "headers": {
+      "Authorization": "Bearer <token>",
+      "Idempotency-Key": "cod-write-21"
+    },
+    "body": {
+      "version": 6
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "batchId": "batch-a",
+        "tenantId": "demo",
+        "policyId": "demo-fast",
+        "name": "鲜奶",
+        "quantity": 20,
+        "version": 7,
+        "status": "COMPLETED",
+        "traceCode": "COD-batch-a",
+        "createdAt": "2026-12-06T01:10:00.000Z"
+      }
+    }
+  },
+  {
+    "label": "告警及处置记录",
+    "method": "GET",
+    "url": "/api/v1/alerts",
+    "headers": {
+      "Authorization": "Bearer <token>"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": [
+        {
+          "alertId": "alert-a",
+          "batchId": "batch-a",
+          "stageId": "stage-a",
+          "tenantId": "demo",
+          "ruleName": "TEMPERATURE",
+          "severity": "SEVERE",
+          "status": "OPEN",
+          "triggeredAt": "2026-12-06T01:10:00.000Z",
+          "recoveredAt": null,
+          "peak": 11,
+          "overMs": 6100,
+          "live": 1,
+          "actions": [
+            {
+              "id": "op-a",
+              "alertId": "alert-a",
+              "action": "ACK",
+              "actor": "admin",
+              "note": "已核对",
+              "temperature": null,
+              "createdAt": "2026-12-06T01:10:00.000Z"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "label": "告警处置",
+    "method": "POST",
+    "url": "/api/v1/alerts/batch-a/actions",
+    "headers": {
+      "Authorization": "Bearer <token>",
+      "Idempotency-Key": "cod-write-23"
+    },
+    "body": {
+      "action": "ACK",
+      "note": "已核对温度记录"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "alertId": "alert-a",
+        "batchId": "batch-a",
+        "stageId": "stage-a",
+        "tenantId": "demo",
+        "ruleName": "TEMPERATURE",
+        "severity": "SEVERE",
+        "status": "ACKED",
+        "triggeredAt": "2026-12-06T01:10:00.000Z",
+        "recoveredAt": null,
+        "peak": 11,
+        "overMs": 6100,
+        "live": 1
+      }
+    }
+  },
+  {
+    "label": "批次追溯",
+    "method": "GET",
+    "url": "/api/v1/trace/COD-batch-a",
+    "headers": {
+      "Authorization": "Bearer <token>"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "batch": {
+          "batchId": "batch-a",
+          "tenantId": "demo",
+          "policyId": "demo-fast",
+          "name": "鲜奶",
+          "quantity": 20,
+          "version": 2,
+          "status": "LOADED",
+          "traceCode": "COD-batch-a",
+          "createdAt": "2026-12-06T01:10:00.000Z"
+        },
+        "stages": [
+          {
+            "stageId": "stage-a",
+            "batchId": "batch-a",
+            "kind": "TRUCK",
+            "assetId": "truck",
+            "startTime": "2026-12-06T01:10:00.000Z",
+            "endTime": null,
+            "live": 1,
+            "probes": [
+              "truck-01"
+            ],
+            "samples": [
+              {
+                "deviceId": "truck-01",
+                "sampledAt": "2026-12-06T01:10:00.000Z",
+                "messageId": "msg-001",
+                "receivedAt": "2026-12-06T01:10:00.000Z",
+                "quality": "VALID",
+                "isBackfill": false,
+                "sourceType": "SIMULATOR",
+                "temperature": 4.5,
+                "humidity": 65.2,
+                "doorStatus": "CLOSED",
+                "batteryPct": 90
+              }
+            ],
+            "stats": {
+              "totalMs": 8000,
+              "validMs": 7000,
+              "missingMs": 1000,
+              "overMs": 0,
+              "coveragePct": 87.5,
+              "minTemp": 4,
+              "maxTemp": 5,
+              "triggered": null,
+              "recovered": null
+            }
+          }
+        ],
+        "timeline": [
+          {
+            "id": "handoff-a",
+            "actor": "admin",
+            "action": "LOADED",
+            "createdAt": "2026-12-06T01:10:00.000Z",
+            "batchId": "batch-a",
+            "details": {
+              "quantity": 20,
+              "temperature": 4,
+              "seal": "INTACT",
+              "sender": "张三",
+              "receiver": "李四"
+            }
+          }
+        ],
+        "policy": {
+          "tenantId": "demo",
+          "name": "快速演示",
+          "policyId": "demo-fast",
+          "minTemp": 2,
+          "maxTemp": 8,
+          "durationSec": 6,
+          "recoverSec": 4,
+          "maxGapSec": 8,
+          "coveragePct": 60,
+          "policyVersion": 1
+        },
+        "alerts": [
+          {
+            "alertId": "alert-a",
+            "batchId": "batch-a",
+            "stageId": "stage-a",
+            "tenantId": "demo",
+            "ruleName": "TEMPERATURE",
+            "severity": "SEVERE",
+            "status": "OPEN",
+            "triggeredAt": "2026-12-06T01:10:00.000Z",
+            "recoveredAt": null,
+            "peak": 11,
+            "overMs": 6100,
+            "live": 1,
+            "actions": []
+          }
+        ],
+        "reports": [
+          {
+            "reportId": "report-a",
+            "batchId": "batch-a",
+            "revision": 1,
+            "createdAt": "2026-12-06T01:10:00.000Z",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "label": "生成报告",
+    "method": "POST",
+    "url": "/api/v1/reports/generate",
+    "headers": {
+      "Authorization": "Bearer <token>",
+      "Idempotency-Key": "cod-write-25"
+    },
+    "body": {
+      "batchId": "batch-a"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "reportId": "report-a",
+        "batchId": "batch-a",
+        "revision": 1,
+        "createdAt": "2026-12-06T01:10:00.000Z",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "label": "下载报告",
+    "method": "GET",
+    "url": "/api/v1/reports/report-a/download",
+    "headers": {
+      "Authorization": "Bearer <token>"
+    },
+    "result": "application/pdf"
+  },
+  {
+    "label": "操作日志",
+    "method": "GET",
+    "url": "/api/v1/system/audit",
+    "headers": {
+      "Authorization": "Bearer <token>"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": [
+        {
+          "id": "1",
+          "tenantId": "demo",
+          "actor": "admin",
+          "requestId": "r1",
+          "operation": "POST /api/v1/auth/login",
+          "status": 200,
+          "createdAt": "2026-12-06T01:10:00.000Z"
+        }
+      ]
+    }
+  },
+  {
+    "label": "消费异常",
+    "method": "GET",
+    "url": "/api/v1/system/failures",
+    "headers": {
+      "Authorization": "Bearer <token>"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": [
+        {
+          "id": "failure-a",
+          "topic": "cod.iot.telemetry.accepted",
+          "routeKey": "truck-01",
+          "reason": "TDengine error",
+          "createdAt": "2026-12-06T01:10:00.000Z",
+          "replayed": 0
+        }
+      ]
+    }
+  },
+  {
+    "label": "重放失败消息",
+    "method": "POST",
+    "url": "/api/v1/system/failures/batch-a/replay",
+    "headers": {
+      "Authorization": "Bearer <token>",
+      "Idempotency-Key": "cod-write-29"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "queued": true
+      }
+    }
+  },
+  {
+    "label": "中间件状态",
+    "method": "GET",
+    "url": "/api/v1/system/health",
+    "headers": {
+      "Authorization": "Bearer <token>"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "mysql": true,
+        "kafka": true,
+        "tdengine": true,
+        "bifromq": true,
+        "redis": true
+      }
+    }
+  },
+  {
+    "label": "登录",
+    "method": "POST",
+    "url": "/api/v1/auth/login",
+    "headers": {},
+    "body": {
+      "tenantId": "demo",
+      "username": "admin",
+      "password": "ColdDemo24!"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "user": {
+          "tenantId": "demo",
+          "username": "admin",
+          "role": "ADMIN"
+        },
+        "token": "session-example"
+      }
+    }
+  },
+  {
+    "label": "退出",
+    "method": "DELETE",
+    "url": "/api/v1/auth/logout",
+    "headers": {
+      "Authorization": "Bearer <token>"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "loggedOut": true
+      }
+    }
+  },
+  {
+    "label": "当前用户",
+    "method": "GET",
+    "url": "/api/v1/auth/me",
+    "headers": {
+      "Authorization": "Bearer <token>"
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "tenantId": "demo",
+        "username": "admin",
+        "role": "ADMIN"
+      }
+    }
+  },
+  {
+    "label": "设备上报",
+    "method": "POST",
+    "url": "/api/v1/iot/telemetry",
+    "headers": {
+      "X-Device-Id": "truck-01",
+      "X-Device-Secret": "probe-demo"
+    },
+    "body": {
+      "messageId": "msg-001",
+      "deviceId": "truck-01",
+      "schemaVersion": "1.0",
+      "sampledAt": "2026-12-06T01:10:00.000Z",
+      "isBackfill": false,
+      "sourceType": "SIMULATOR",
+      "measurements": {
+        "temperature": 4.5,
+        "humidity": 65.2,
+        "doorStatus": "CLOSED",
+        "batteryPct": 90
+      }
+    },
+    "result": {
+      "code": 200,
+      "msg": "success",
+      "requestId": "req-001",
+      "data": {
+        "code": 200,
+        "eventId": "event-a",
+        "messageId": "msg-001",
+        "quality": "VALID",
+        "duplicate": false
+      }
+    }
+  }
+]

@@ -1,6 +1,8 @@
 /backend/target/
 /frontend/node_modules/
 /frontend/dist/
+/simulator/node_modules/
+/simulator/*.jsonl
 .idea/
 .vscode/
 .env

@@ -11,7 +11,11 @@ export default [
     languageOptions: { globals: globals.browser },
   },
   {
-    files: ['vite.config.js'],
+    files: ['vite.config.js','tests/*.mjs'],
     languageOptions: { globals: globals.node },
+  },
+  {
+    files: ['tests/browser.mjs'],
+    languageOptions: { globals: {document:'readonly',window:'readonly'} },
   },
 ]

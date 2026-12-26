@@ -1,0 +1,7 @@
+{
+  "code": 200,
+  "eventId": "event-a",
+  "messageId": "msg-001",
+  "quality": "VALID",
+  "duplicate": false
+}

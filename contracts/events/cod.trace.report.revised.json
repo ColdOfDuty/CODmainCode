@@ -1,0 +1,15 @@
+{
+  "eventId": "event-a",
+  "schemaVersion": "1.0",
+  "tenantId": "demo",
+  "requestId": "req-001",
+  "occurredAt": "2026-12-06T01:10:00.000Z",
+  "eventType": "cod.trace.report.revised",
+  "payload": {
+    "reportId": "report-a",
+    "batchId": "batch-a",
+    "revision": 2,
+    "createdAt": "2026-12-06T01:10:00.000Z",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}

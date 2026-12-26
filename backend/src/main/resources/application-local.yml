@@ -1,0 +1,10 @@
+spring:
+  datasource:
+    url: jdbc:mysql://${COD_MYSQL:127.0.0.1:13306}/cod?connectionTimeZone=UTC&allowPublicKeyRetrieval=true&useSSL=false&characterEncoding=utf8
+    username: cod
+    password: ${COD_DB_PASSWORD:cod-dev}
+    hikari.transaction-isolation: TRANSACTION_READ_COMMITTED
+  data.redis:
+    host: ${COD_REDIS:127.0.0.1}
+    port: ${COD_REDIS_PORT:16379}
+  kafka.bootstrap-servers: ${COD_KAFKA:127.0.0.1:19092}

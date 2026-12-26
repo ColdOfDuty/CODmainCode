@@ -1,11 +1,9 @@
 import { createApp } from 'vue'
-import { ElButton, ElTag } from 'element-plus'
-import 'element-plus/es/components/button/style/css'
-import 'element-plus/es/components/tag/style/css'
+import ElementPlus from 'element-plus'
+import zhCn from 'element-plus/es/locale/lang/zh-cn'
+import 'element-plus/dist/index.css'
 import App from './App.vue'
+import {router} from './router'
 import './style.css'
 
-createApp(App)
-  .use(ElButton)
-  .use(ElTag)
-  .mount('#app')
+createApp(App).use(ElementPlus,{locale:zhCn}).use(router).mount('#app')
