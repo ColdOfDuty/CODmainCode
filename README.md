@@ -24,6 +24,6 @@ node simulator/device.js normal mqtt all
 4. 门店验收选择门店冷柜。覆盖不足、温度异常、破损封签或未闭环严重告警会转入复核。质控可批准签收或拒收留置。
 5. 入柜采样后出柜，点击追溯，生成并下载报告。查看时间轴、分阶段覆盖率和历史版次。
 
-[Swagger](http://127.0.0.1:8080/swagger-ui/index.html) · [工作文档导航](docs/00-项目导航.md) · [分工](docs/07-成员分工与开发任务.md) · [验收记录](docs/08-测试场景与验收记录.md) · [交接断点](AGENTS.md)
+[Swagger](http://127.0.0.1:8080/swagger-ui/index.html) · [工作文档导航](docs/00-项目导航.md) · [四人分工与任务单](docs/07-四人并行开发计划-v2.0.md) · [验收记录](docs/08-测试场景与验收记录.md) · [交接断点](AGENTS.md)
 
 自动演示前暂停其他模拟器，执行 `node scripts/acceptance.mjs`。脚本会在 demo 持久化测试批次、告警、签署记录和 PDF。不会清空历史数据。
