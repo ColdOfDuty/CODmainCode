@@ -376,7 +376,7 @@ defineExpose({show})
               <h3>质控裁决</h3>
               <el-radio-group v-model="decision" aria-label="复核结论" :disabled="saving">
                 <el-radio-button value="APPROVE">批准签收</el-radio-button>
-                <el-radio-button value="REJECT" class="reject">拒收留置</el-radio-button>
+                <el-radio-button value="REJECT" class="reject-choice">拒收留置</el-radio-button>
               </el-radio-group>
             </div>
             <template v-if="kind">
@@ -395,7 +395,7 @@ defineExpose({show})
               <div class="actions">
                 <el-button :disabled="saving" @click="close">取消</el-button>
                 <el-button native-type="submit" :type="decision === 'APPROVE' ? 'primary' : 'danger'"
-                  :class="{reject: decision === 'REJECT'}" :loading="saving" :disabled="!canSubmit">确认{{ label(decision) }}</el-button>
+                  :class="{'reject-submit': decision === 'REJECT'}" :loading="saving" :disabled="!canSubmit">确认{{ label(decision) }}</el-button>
               </div>
             </template>
           </form>
@@ -409,9 +409,11 @@ defineExpose({show})
 .evidence { display: contents; color: var(--ink); overflow-wrap: anywhere; }
 .evidence :deep(.receipt-header) { padding: 10px 20px; margin: 0; height: auto; color: var(--ink); }
 .evidence :deep(.receipt-header button) { align-items: center; justify-content: center; height: 32px; }
-.reject {
+.reject-choice {
   --el-radio-button-checked-bg-color: #a83e21;
   --el-radio-button-checked-border-color: #a83e21;
+}
+.reject-submit {
   --el-button-bg-color: #a83e21;
   --el-button-border-color: #a83e21;
   --el-button-hover-bg-color: #8b341c;

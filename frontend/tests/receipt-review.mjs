@@ -194,6 +194,28 @@ for (const [title, role, body, status, dest] of [
   })
 }
 
+scenario('裁决初始无选中项，切换后仅高亮当前结论', 'QC', async (page, mock) => {
+  await open(page)
+  const group = choices(page)
+  const yes = group.getByText('批准签收', {exact: true})
+  const no = group.getByText('拒收留置', {exact: true})
+  const background = option => option.evaluate(async el => {
+    await Promise.allSettled(el.getAnimations().map(animation => animation.finished))
+    return globalThis.getComputedStyle(el).backgroundColor
+  })
+  assert.equal(await group.getByRole('radio', {checked: true}).count(), 0)
+  const neutral = await background(yes)
+  assert.equal(await background(no), neutral)
+  for (const [active, other] of [[yes, no], [no, yes], [yes, no]]) {
+    await active.click()
+    assert.equal(await group.getByRole('radio', {checked: true}).count(), 1)
+    assert.ok(await group.getByRole('radio', {name: await active.innerText()}).isChecked())
+    assert.notEqual(await background(active), neutral)
+    assert.equal(await background(other), neutral)
+  }
+  assert.equal(mock.posts.length, 0)
+})
+
 scenario('WEB-T04 空字符串和纯空白均不发送请求', 'QC', async (page, mock) => {
   await open(page)
   await choose(page)
