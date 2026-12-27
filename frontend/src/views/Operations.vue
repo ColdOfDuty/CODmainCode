@@ -3,10 +3,11 @@ defineOptions({name:'OperationsView'})
 import {ref,computed} from 'vue'
 import {useRoute} from 'vue-router'
 import ActionForm from '../components/ActionForm.vue'
+import ReceiptEvidence from '../components/ReceiptEvidence.vue'
 import {paths} from '../api'
 import {state,can,asset} from '../stores/workspace'
 import {label,time} from '../utils/labels'
-const dialog=ref(),route=useRoute(),search=ref('')
+const dialog=ref(),evidence=ref(),route=useRoute(),search=ref('')
 const rows=computed(()=>state.batches.filter(b=>{
   const visible={trips:['IN_WAREHOUSE','LOADED','IN_TRANSIT','ARRIVED'],receipt:['ARRIVED','WAIT_REVIEW','REJECTED','IN_CABINET','COMPLETED']}[route.name]
   return (!visible||visible.includes(b.status))&&(b.name+b.traceCode).includes(search.value)
@@ -20,7 +21,7 @@ function create(){
   dialog.value.show('创建批次',paths.batches,[['name','货品名称',''],['quantity','数量（箱）',20,'int'],
     ['policyId','温控策略',state.policies[0]?.policyId,state.policies.map(p=>({id:p.policyId,name:p.name}))]])
 }
-function processBatch(b,decision){
+function processBatch(b){
   const base=paths.batches+'/'+b.batchId
   const fixed={version:b.version}
   const inspect=[['quantity','交接数量（箱）',b.quantity,'int'],['temperature','实测温度 (℃)',4.5],['seal','封签状态','INTACT',['INTACT','BROKEN']]]
@@ -35,7 +36,6 @@ function processBatch(b,decision){
       return show(depart?'确认发车':'确认到店',paths.trips+'/'+trip(b).tripId+'/events',[],{action:depart?'DEPART':'ARRIVE'})
     }
     case 'ARRIVED': return show('门店验收',base+'/receipts',[...inspect,pick('CABINET')])
-    case 'WAIT_REVIEW': return show(label(decision),base+'/receipts/review',[pick(decision==='APPROVE'?'CABINET':'QUARANTINE'),['note','质控意见','']],{decision})
     case 'IN_CABINET': return show('出柜归档',base+'/complete',[])
   }
 }
@@ -43,6 +43,7 @@ const next=b=>({CREATED:'入库',IN_WAREHOUSE:trip(b)?'装车交接':'创建运�
 </script>
 <template>
   <ActionForm ref="dialog"/>
+  <ReceiptEvidence ref="evidence"/>
   <section>
     <div class="bar"><h2>{{route.name==='receipt'?'到店批次':route.name==='trips'?'待运与在途批次':'货品批次'}} · {{rows.length}}</h2>
       <el-input v-model="search" clearable placeholder="搜索货品或追溯码" aria-label="搜索货品或追溯码"/>
@@ -57,10 +58,7 @@ const next=b=>({CREATED:'入库',IN_WAREHOUSE:trip(b)?'装车交接':'创建运�
       <el-table-column label="操作" min-width="210"><template #default="{row}">
         <div class="actions">
           <button v-if="next(row)&&can('OPERATOR')" @click="processBatch(row)">{{next(row)}}</button>
-          <template v-if="row.status==='WAIT_REVIEW' && can('QC')">
-            <button @click="processBatch(row,'APPROVE')">批准签收</button>
-            <button class="danger" @click="processBatch(row,'REJECT')">拒收</button>
-          </template>
+          <button v-if="row.status==='WAIT_REVIEW'" @click="evidence.show(row)">查看复核依据</button>
           <router-link :to="{name:'trace',query:{code:row.traceCode}}">追溯</router-link>
         </div>
       </template></el-table-column>
