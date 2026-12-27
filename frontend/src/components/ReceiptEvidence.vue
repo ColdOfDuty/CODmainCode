@@ -1,13 +1,15 @@
 <script setup>
-import {computed, onBeforeUnmount, ref, shallowRef} from 'vue'
-import {get} from '../api'
-import {asset} from '../stores/workspace'
+import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
+import {get, paths, post} from '../api'
+import {asset, batch as listedBatch, can, refresh, state} from '../stores/workspace'
 import {label, time} from '../utils/labels'
 
 const target = ref()
 const trace = shallowRef()
 const loading = ref(false)
 const loadError = ref('')
+const listError = ref(false)
+const outcome = ref('')
 let sequence = 0
 
 const batch = computed(() => trace.value?.batch)
@@ -59,38 +61,116 @@ const alerts = computed(() => {
   }))
 })
 
+const decision = ref('')
+const assetId = ref('')
+const note = ref('')
+const saving = ref(false)
+const submitError = ref('')
+let attempt
+
+const complete = computed(() => {
+  const info = details.value
+  return Number.isSafeInteger(batch.value?.version) && batch.value.version >= 0 &&
+    receipt.value?.actor && Number.isFinite(Date.parse(receipt.value.createdAt)) &&
+    Number.isInteger(info?.quantity) && info.quantity === batch.value.quantity &&
+    Number.isFinite(info.temperature) && info.seal && Array.isArray(info.risks)
+})
+const current = computed(() => {
+  if (batch.value?.status !== 'WAIT_REVIEW') return false
+  const row = listedBatch(batch.value.batchId)
+  return row?.status === 'WAIT_REVIEW' && row.traceCode === batch.value.traceCode &&
+    !(row.version > batch.value.version)
+})
+const kind = computed(() => ({APPROVE: 'CABINET', REJECT: 'QUARANTINE'})[decision.value])
+const destinations = computed(() => state.assets.filter(a =>
+  a.kind === kind.value && a.assetId && Array.isArray(a.bindings) &&
+  a.bindings.some(b => b?.deviceId && (b.live === 1 || b.live === true) && b.endTime == null &&
+    (b.assetId == null || b.assetId === a.assetId))))
+const destination = computed(() => destinations.value.find(a => a.assetId === assetId.value))
+const canSubmit = computed(() => can('QC') && !saving.value && !loading.value && !outcome.value &&
+  complete.value && current.value && kind.value && destination.value && note.value.trim().length > 0)
+
+function resetDraft() {
+  decision.value = assetId.value = note.value = submitError.value = ''
+  attempt = undefined
+}
+watch([() => state.user, () => state.user?.role], resetDraft)
+watch(decision, () => {
+  assetId.value = submitError.value = ''
+  attempt = undefined
+})
+watch(destination, option => {
+  if (!option) assetId.value = ''
+})
+
 function show({batchId, traceCode}) {
+  if (saving.value) return
+  outcome.value = ''
   target.value = {batchId, traceCode}
   load()
 }
 
 function close() {
   sequence++
+  resetDraft()
   target.value = trace.value = undefined
   loading.value = false
-  loadError.value = ''
+  listError.value = false
+  loadError.value = outcome.value = ''
 }
 onBeforeUnmount(close)
 
-async function load() {
+async function load(syncList = false) {
   const turn = ++sequence
   const {batchId, traceCode} = target.value
+  resetDraft()
   trace.value = undefined
   loading.value = true
   loadError.value = ''
-  try {
-    const result = await get('/trace/' + encodeURIComponent(traceCode))
-    if (turn !== sequence) return
-    if (!batchId || !traceCode || result?.batch?.batchId !== batchId || result.batch.traceCode !== traceCode) {
-      loadError.value = '追溯信息与所选批次不符，请重新加载。'
-      return
-    }
+  listError.value = false
+  const [detail, list] = await Promise.allSettled([
+    get('/trace/' + encodeURIComponent(traceCode)),
+    syncList ? refresh() : undefined
+  ])
+  if (turn !== sequence) return
+  loading.value = false
+  listError.value = list.status === 'rejected'
+  const result = detail.value
+  if (detail.status === 'rejected') {
+    loadError.value = outcome.value ? '详情刷新失败，请重新加载。' : '复核依据加载失败，请重试。'
+  } else if (!batchId || !traceCode || result?.batch?.batchId !== batchId || result.batch.traceCode !== traceCode) {
+    loadError.value = '追溯信息与所选批次不符，请重新加载。'
+  } else {
     trace.value = result
-  } catch {
-    if (turn === sequence) loadError.value = '复核依据加载失败，请重试。'
-  } finally {
-    if (turn === sequence) loading.value = false
   }
+}
+
+// ActionForm only exposes show/done. Keep its key-per-payload rule while handling
+// validation and the result of the write separately from subsequent reads.
+async function submit() {
+  if (!canSubmit.value) return
+  const {batchId, version} = batch.value
+  const body = {version, decision: decision.value, assetId: assetId.value, note: note.value.trim()}
+  const payload = JSON.stringify(body)
+  if (attempt?.payload !== payload) attempt = {payload, key: crypto.randomUUID()}
+  const turn = sequence
+  const name = destination.value.name
+  const expected = body.decision === 'APPROVE' ? 'IN_CABINET' : 'REJECTED'
+  saving.value = true
+  submitError.value = ''
+  try {
+    const result = await post(paths.batches + '/' + encodeURIComponent(batchId) + '/receipts/review', body, attempt.key)
+    if (turn !== sequence) return
+    outcome.value = result?.batchId === batchId && result.status === expected
+      ? label(body.decision) + '成功 · 去向 ' + name + '（' + body.assetId + '）'
+      : '返回结果与本次裁决不符，请核查最新状态，勿重复提交。'
+  } catch {
+    if (turn === sequence) submitError.value = '未能确认裁决结果，请核对后重试。'
+    return
+  } finally {
+    saving.value = false
+  }
+  await load(true)
 }
 defineExpose({show})
 </script>
@@ -98,14 +178,20 @@ defineExpose({show})
 <template>
   <div class="evidence">
     <el-drawer :model-value="!!target" title="门店复核依据" size="min(640px, 100vw)" header-class="receipt-header"
+      :show-close="!saving" :close-on-press-escape="!saving" :close-on-click-modal="!decision"
       destroy-on-close @close="close">
+      <p v-if="outcome" role="status" class="outcome">{{ outcome }}</p>
+      <div v-if="listError" role="alert">
+        <p class="danger">工作台数据刷新失败，请重新加载。</p>
+        <el-button v-if="!loadError" @click="load(true)">重新加载</el-button>
+      </div>
       <div v-if="loading" role="status">
         <p>正在加载复核依据…</p>
         <el-skeleton :rows="5" animated/>
       </div>
       <div v-else-if="loadError" role="alert">
         <p class="danger">{{ loadError }}</p>
-        <el-button @click="load">重新加载</el-button>
+        <el-button @click="load(true)">重新加载</el-button>
       </div>
       <template v-else-if="batch">
         <div class="heading">
@@ -164,10 +250,41 @@ defineExpose({show})
             </div>
           </div>
         </div>
-        <div v-if="batch.status !== 'WAIT_REVIEW'" class="block" role="status">批次状态已变化，无需复核。</div>
-        <div v-else-if="!details || !Number.isSafeInteger(batch.version) || batch.version < 0" class="block" role="alert">
-          <p class="danger">验收记录或批次版本不完整，暂时无法复核。</p>
-          <el-button @click="load">重新加载</el-button>
+        <div v-if="!outcome && !listError" class="block">
+          <p v-if="!current" role="status">批次状态或版本已变化，请重新查看。</p>
+          <template v-else-if="!complete">
+            <p class="danger" role="alert">验收记录或批次版本不完整，暂时无法复核。</p>
+            <el-button @click="load(true)">重新加载</el-button>
+          </template>
+          <p v-else-if="!can('QC')">仅质控员和管理员可提交裁决。</p>
+          <form v-else @submit.prevent="submit">
+            <div class="heading">
+              <h3>质控裁决</h3>
+              <el-radio-group v-model="decision" aria-label="复核结论" :disabled="saving">
+                <el-radio-button value="APPROVE">批准签收</el-radio-button>
+                <el-radio-button value="REJECT">拒收留置</el-radio-button>
+              </el-radio-group>
+            </div>
+            <template v-if="kind">
+              <label v-if="destinations.length">{{ label(kind) }}
+                <el-select v-model="assetId" :aria-label="label(kind)" :disabled="saving" placeholder="请选择已绑定探头的去向">
+                  <el-option v-for="option in destinations" :key="option.assetId" :value="option.assetId"
+                    :label="option.name + ' · ' + option.assetId"/>
+                </el-select>
+              </label>
+              <p v-else class="danger" role="alert">暂无已绑定探头的{{ label(kind) }}，请先完成绑定。</p>
+              <label>质控意见
+                <el-input v-model="note" aria-label="质控意见" type="textarea" :rows="2" maxlength="80" show-word-limit
+                  placeholder="请填写裁决依据" :disabled="saving" required/>
+              </label>
+              <p v-if="submitError" class="danger" role="alert">{{ submitError }}</p>
+              <div class="actions">
+                <el-button :disabled="saving" @click="close">取消</el-button>
+                <el-button native-type="submit" :type="decision === 'APPROVE' ? 'primary' : 'danger'"
+                  :loading="saving" :disabled="!canSubmit">确认{{ label(decision) }}</el-button>
+              </div>
+            </template>
+          </form>
         </div>
       </template>
     </el-drawer>
@@ -179,6 +296,10 @@ defineExpose({show})
 .evidence :deep(.receipt-header) { padding: 10px 20px; margin: 0; height: auto; color: var(--ink); }
 .heading { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .heading h2 ~ strong { margin-left: auto; }
+.outcome { background: #edf5f7; padding: 10px 12px; color: var(--ink); border-radius: 8px; margin: 0 0 12px; }
+form { gap: 12px; }
+form .actions { margin-top: 0; }
+form label { min-width: 0; }
 .field { display: inline-block; width: 5em; }
 .block { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 16px; }
 h3 { font-size: 15px; margin: 0; }
