@@ -1,0 +1,53 @@
+{
+  "batch": {
+    "batchId": "batch-a", "traceCode": "COD-batch-a", "name": "鲜奶", "quantity": 20,
+    "status": "WAIT_REVIEW", "version": 5, "tenantId": "demo", "policyId": "demo-fast",
+    "createdAt": "2026-12-06T01:10:00.000Z"
+  },
+  "timeline": [
+    {
+      "id": "handoff-a", "batchId": "batch-a", "action": "LOADED", "actor": "dispatcher",
+      "createdAt": "2026-12-06T01:30:00Z",
+      "details": {"quantity": 20, "temperature": 4, "seal": "INTACT"}
+    },
+    {
+      "id": "receipt-a", "batchId": "batch-a", "action": "WAIT_REVIEW", "actor": "operator",
+      "createdAt": "2026-12-06T02:00:00Z",
+      "details": {
+        "quantity": 20, "temperature": 9.5, "seal": "BROKEN",
+        "risks": ["BROKEN_SEAL", "TEMPERATURE", "OPEN_ALERT"]
+      }
+    }
+  ],
+  "policy": {"policyId": "demo-fast", "name": "快速演示", "minTemp": 2, "maxTemp": 8, "maxGapSec": 8, "coveragePct": 60},
+  "stages": [
+    {
+      "stageId": "stage-w", "batchId": "batch-a", "kind": "WAREHOUSE", "assetId": "warehouse",
+      "startTime": "2026-12-06T01:10:00Z", "endTime": "2026-12-06T01:30:00Z",
+      "stats": {"coveragePct": 96, "missingMs": 48000, "overMs": 0}, "samples": []
+    },
+    {
+      "stageId": "stage-a", "batchId": "batch-a", "kind": "TRUCK", "assetId": "truck",
+      "startTime": "2026-12-06T01:30:00Z", "endTime": null,
+      "stats": {"coveragePct": 87.5, "missingMs": 225000, "overMs": 6100}, "samples": []
+    }
+  ],
+  "alerts": [
+    {
+      "alertId": "alert-a", "batchId": "batch-a", "stageId": "stage-a",
+      "ruleName": "TEMPERATURE", "severity": "SEVERE", "status": "CLOSED", "live": null,
+      "triggeredAt": "2026-12-06T01:59:58Z", "recoveredAt": "2026-12-06T02:08:00Z",
+      "peak": 11, "overMs": 6100, "actions": []
+    }
+  ],
+  "reports": [],
+  "assets": [
+    {"assetId": "warehouse", "kind": "WAREHOUSE", "name": "一号冷库", "bindings": [{"deviceId": "w-1", "live": 1}]},
+    {"assetId": "truck", "kind": "TRUCK", "name": "冷藏车 01", "bindings": [{"deviceId": "t-1", "live": 1}]},
+    {"assetId": "store", "kind": "CABINET", "name": "未绑定冷柜", "bindings": []},
+    {"assetId": "hold", "kind": "QUARANTINE", "name": "未绑定隔离区", "bindings": []},
+    {"assetId": "old", "kind": "CABINET", "name": "已解绑冷柜", "bindings": [{"deviceId": "old-1", "live": null, "endTime": "2026-12-01T00:00:00Z"}]},
+    {"assetId": "cab-02", "kind": "CABINET", "name": "二号冷柜", "bindings": [{"assetId": "cab-02", "deviceId": "c-2", "live": 1, "endTime": null}]},
+    {"assetId": "iso-03", "kind": "QUARANTINE", "name": "三号隔离区", "bindings": [{"assetId": "iso-03", "deviceId": "q-3", "live": 1, "endTime": null}]}
+  ]
+}

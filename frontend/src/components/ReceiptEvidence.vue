@@ -2,7 +2,7 @@
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {get, paths, post} from '../api'
 import {asset, batch as listedBatch, can, refresh, state} from '../stores/workspace'
-import {label, time} from '../utils/labels'
+import {clock, label, time} from '../utils/labels'
 
 const target = ref()
 const trace = shallowRef()
@@ -10,6 +10,13 @@ const loading = ref(false)
 const loadError = ref('')
 const listError = ref(false)
 const outcome = ref('')
+const conflict = ref('')
+// Keep known-stale revisions locked even if the drawer is closed and reopened.
+const staleVersions = new Map()
+const changedMessage = '批次状态或版本已变化，原裁决已失效，请重新查看复核依据。'
+const updatedAt = ref(0)
+const updating = ref(false)
+const monitorError = ref('')
 let sequence = 0
 
 const batch = computed(() => trace.value?.batch)
@@ -73,21 +80,26 @@ const complete = computed(() => {
   return Number.isSafeInteger(batch.value?.version) && batch.value.version >= 0 &&
     receipt.value?.actor && Number.isFinite(Date.parse(receipt.value.createdAt)) &&
     Number.isInteger(info?.quantity) && info.quantity === batch.value.quantity &&
-    Number.isFinite(info.temperature) && info.seal && Array.isArray(info.risks)
+    Number.isFinite(info.temperature) && ['INTACT', 'BROKEN'].includes(info.seal) && Array.isArray(info.risks)
 })
+const listed = computed(() => target.value && listedBatch(target.value.batchId))
 const current = computed(() => {
   if (batch.value?.status !== 'WAIT_REVIEW') return false
-  const row = listedBatch(batch.value.batchId)
+  const row = listed.value
+  const stale = staleVersions.get(batch.value.batchId)
   return row?.status === 'WAIT_REVIEW' && row.traceCode === batch.value.traceCode &&
-    !(row.version > batch.value.version)
+    !(row.version > batch.value.version) && (stale == null || batch.value.version > stale)
 })
 const kind = computed(() => ({APPROVE: 'CABINET', REJECT: 'QUARANTINE'})[decision.value])
-const destinations = computed(() => state.assets.filter(a =>
-  a.kind === kind.value && a.assetId && Array.isArray(a.bindings) &&
-  a.bindings.some(b => b?.deviceId && (b.live === 1 || b.live === true) && b.endTime == null &&
-    (b.assetId == null || b.assetId === a.assetId))))
+function hasProbe(a) {
+  return Array.isArray(a.bindings) && a.bindings.some(binding =>
+    binding?.deviceId && (binding.live === 1 || binding.live === true) && binding.endTime == null &&
+    (binding.assetId == null || binding.assetId === a.assetId))
+}
+const destinations = computed(() => state.assets.filter(a => a?.kind === kind.value && a?.assetId && hasProbe(a)))
 const destination = computed(() => destinations.value.find(a => a.assetId === assetId.value))
 const canSubmit = computed(() => can('QC') && !saving.value && !loading.value && !outcome.value &&
+  !listError.value && !conflict.value && !updating.value && !monitorError.value &&
   complete.value && current.value && kind.value && destination.value && note.value.trim().length > 0)
 
 function resetDraft() {
@@ -96,29 +108,62 @@ function resetDraft() {
 }
 watch([() => state.user, () => state.user?.role], resetDraft)
 watch(decision, () => {
-  assetId.value = submitError.value = ''
+  assetId.value = note.value = submitError.value = ''
   attempt = undefined
 })
 watch(destination, option => {
   if (!option) assetId.value = ''
 })
+// The shared workspace also refreshes in response to WebSocket messages and polling.
+watch(current, (valid, wasValid) => {
+  if (wasValid && !valid && batch.value && !saving.value && !outcome.value) invalidate()
+})
 
 function show({batchId, traceCode}) {
   if (saving.value) return
   outcome.value = ''
+  conflict.value = staleVersions.has(batchId) ? changedMessage : ''
   target.value = {batchId, traceCode}
-  load()
+  load(!!conflict.value)
 }
 
 function close() {
   sequence++
   resetDraft()
   target.value = trace.value = undefined
-  loading.value = false
-  listError.value = false
-  loadError.value = outcome.value = ''
+  loading.value = updating.value = listError.value = false
+  loadError.value = outcome.value = conflict.value = monitorError.value = ''
 }
 onBeforeUnmount(close)
+
+// The API interceptor already shows the server's message and handles 401.
+// Use inline recovery instructions here, never a second toast.
+function errorHint(error, writing = false) {
+  switch (error.response?.status) {
+    case 400: return writing ? '提交参数有误，请检查去向和质控意见。' : '查询参数有误，请核对追溯码。'
+    case 401: return ''
+    case 403: return '当前账号没有操作权限，请联系管理员。'
+    case 404: return '批次不存在或不可访问，请刷新列表。'
+    case 409: return '批次状态或版本已变化，请重新查看。'
+    case 503: return '服务暂时不可用，请稍后重试。'
+    default: return writing ? '未能确认裁决结果，请核对后重试。' : '复核依据加载失败，请检查连接。'
+  }
+}
+
+function invalidate(error) {
+  const code = error?.response?.data?.data?.errorCode
+  // A probe may have been unbound without advancing the batch version.
+  if (batch.value?.status === 'WAIT_REVIEW' && !['NO_PROBE', 'KEY_CONFLICT'].includes(code)) {
+    staleVersions.set(batch.value.batchId, batch.value.version)
+  }
+  conflict.value = code === 'NO_PROBE' ? '资产绑定已变化，请重新查看依据并选择去向。' : changedMessage
+  return load(true)
+}
+
+function matchesSelection(result) {
+  const {batchId, traceCode} = target.value
+  return batchId && traceCode && result?.batch?.batchId === batchId && result.batch.traceCode === traceCode
+}
 
 async function load(syncList = false) {
   const turn = ++sequence
@@ -126,22 +171,68 @@ async function load(syncList = false) {
   resetDraft()
   trace.value = undefined
   loading.value = true
-  loadError.value = ''
+  updating.value = false
+  loadError.value = monitorError.value = ''
   listError.value = false
   const [detail, list] = await Promise.allSettled([
     get('/trace/' + encodeURIComponent(traceCode)),
     syncList ? refresh() : undefined
   ])
   if (turn !== sequence) return
-  loading.value = false
   listError.value = list.status === 'rejected'
   const result = detail.value
   if (detail.status === 'rejected') {
-    loadError.value = outcome.value ? '详情刷新失败，请重新加载。' : '复核依据加载失败，请重试。'
-  } else if (!batchId || !traceCode || result?.batch?.batchId !== batchId || result.batch.traceCode !== traceCode) {
+    if (!syncList && detail.reason.response?.status === 409) return invalidate(detail.reason)
+    loadError.value = (outcome.value ? '详情刷新失败。' : '') + errorHint(detail.reason)
+  } else if (!matchesSelection(result)) {
     loadError.value = '追溯信息与所选批次不符，请重新加载。'
+  } else if (outcome.value && result.batch.version <= staleVersions.get(batchId)) {
+    loadError.value = '裁决已提交，详情尚未更新，请重新加载。'
   } else {
+    // refresh() may have joined a poll that started before the write.
+    if (syncList && !listError.value && listed.value?.version < result.batch.version) {
+      const [retry] = await Promise.allSettled([refresh()])
+      if (turn !== sequence) return
+      listError.value = retry.status === 'rejected' || listed.value?.version < result.batch.version
+    }
     trace.value = result
+    updatedAt.value = Date.now()
+    if (!syncList && !current.value) return invalidate()
+  }
+  loading.value = false
+}
+
+// Reuse the workspace refresh cadence. A change in alert lifecycle takes precedence
+// over the periodic update. Never replace the signed receipt or the draft version.
+watch(() => state.alerts, (next, previous) => {
+  if (!current.value || monitorError.value || listError.value || conflict.value || outcome.value) return
+  const signature = list => JSON.stringify(list.filter(a => a.batchId === batch.value.batchId)
+    .map(a => [a.alertId, a.live, a.status, a.recoveredAt]))
+  if (Date.now() - updatedAt.value >= 10000 || signature(next) !== signature(previous)) updateMonitoring()
+})
+
+async function updateMonitoring() {
+  if (saving.value || updating.value || loading.value) return
+  const turn = sequence
+  updating.value = true
+  try {
+    const latest = await get('/trace/' + encodeURIComponent(target.value.traceCode))
+    if (turn !== sequence) return
+    if (!matchesSelection(latest)) {
+      monitorError.value = '追溯信息与所选批次不符，请重新刷新监测。'
+      return
+    }
+    if (latest.batch.version !== batch.value.version || latest.batch.status !== 'WAIT_REVIEW') return invalidate()
+    const {policy, stages, alerts} = latest
+    trace.value = {...trace.value, policy, stages, alerts}
+    updatedAt.value = Date.now()
+    monitorError.value = ''
+  } catch (error) {
+    if (turn !== sequence) return
+    if (error.response?.status === 409) return invalidate(error)
+    monitorError.value = '监测刷新失败。' + errorHint(error)
+  } finally {
+    if (turn === sequence) updating.value = false
   }
 }
 
@@ -161,11 +252,24 @@ async function submit() {
   try {
     const result = await post(paths.batches + '/' + encodeURIComponent(batchId) + '/receipts/review', body, attempt.key)
     if (turn !== sequence) return
-    outcome.value = result?.batchId === batchId && result.status === expected
-      ? label(body.decision) + '成功 · 去向 ' + name + '（' + body.assetId + '）'
-      : '返回结果与本次裁决不符，请核查最新状态，勿重复提交。'
-  } catch {
-    if (turn === sequence) submitError.value = '未能确认裁决结果，请核对后重试。'
+    if (result?.batchId === batchId && result.status === expected &&
+      Number.isSafeInteger(result.version) && result.version > version) {
+      staleVersions.set(batchId, version)
+      outcome.value = label(body.decision) + '成功 · 去向 ' + name + '（' + body.assetId + '）'
+    } else {
+      outcome.value = '返回结果与本次裁决不符，请核查最新状态，勿重复提交。'
+    }
+  } catch (error) {
+    if (turn !== sequence) return
+    const status = error.response?.status
+    if (status === 401) return
+    if (status === 409 || !current.value) return invalidate(status === 409 ? error : undefined)
+    if (status === 403 || status === 404) {
+      resetDraft()
+      outcome.value = errorHint(error)
+    } else {
+      submitError.value = errorHint(error, true)
+    }
     return
   } finally {
     saving.value = false
@@ -178,9 +282,10 @@ defineExpose({show})
 <template>
   <div class="evidence">
     <el-drawer :model-value="!!target" title="门店复核依据" size="min(640px, 100vw)" header-class="receipt-header"
-      :show-close="!saving" :close-on-press-escape="!saving" :close-on-click-modal="!decision"
+      :show-close="!saving" :close-on-press-escape="!saving" :close-on-click-modal="!saving && !decision"
       destroy-on-close @close="close">
       <p v-if="outcome" role="status" class="outcome">{{ outcome }}</p>
+      <p v-if="conflict" role="alert" class="outcome danger">{{ conflict }}</p>
       <div v-if="listError" role="alert">
         <p class="danger">工作台数据刷新失败，请重新加载。</p>
         <el-button v-if="!loadError" @click="load(true)">重新加载</el-button>
@@ -223,7 +328,11 @@ defineExpose({show})
           <div class="heading">
             <h3>当前监测状态</h3>
             <span>策略最低覆盖率 {{ percent(threshold) }}</span>
+            <el-button v-if="current && !conflict && !outcome && !listError" link type="primary" :loading="updating"
+              :disabled="saving" @click="updateMonitoring">刷新监测</el-button>
           </div>
+          <p>更新于 {{ clock(updatedAt) }} · 本地时间</p>
+          <p v-if="monitorError" class="danger" role="alert">{{ monitorError }}</p>
           <div v-for="(stage, i) in coverage" :key="stage.id ?? i" class="coverage" :class="{danger: stage.low}">
             <span>{{ stage.kind || '阶段未记录' }} <small>{{ stage.name }}</small></span>
             <div class="track" aria-hidden="true">
@@ -251,18 +360,23 @@ defineExpose({show})
           </div>
         </div>
         <div v-if="!outcome && !listError" class="block">
-          <p v-if="!current" role="status">批次状态或版本已变化，请重新查看。</p>
+          <p v-if="batch.status !== 'WAIT_REVIEW'" role="status">当前批次已不在待复核状态。</p>
+          <template v-else-if="!current">
+            <p class="danger" role="alert">尚未取得一致的最新批次信息，暂时无法复核。</p>
+            <el-button @click="load(true)">重新加载</el-button>
+          </template>
           <template v-else-if="!complete">
             <p class="danger" role="alert">验收记录或批次版本不完整，暂时无法复核。</p>
             <el-button @click="load(true)">重新加载</el-button>
           </template>
           <p v-else-if="!can('QC')">仅质控员和管理员可提交裁决。</p>
+          <el-button v-else-if="conflict" @click="conflict = ''">已重新核对依据，开始新裁决</el-button>
           <form v-else @submit.prevent="submit">
             <div class="heading">
               <h3>质控裁决</h3>
               <el-radio-group v-model="decision" aria-label="复核结论" :disabled="saving">
                 <el-radio-button value="APPROVE">批准签收</el-radio-button>
-                <el-radio-button value="REJECT">拒收留置</el-radio-button>
+                <el-radio-button value="REJECT" class="reject">拒收留置</el-radio-button>
               </el-radio-group>
             </div>
             <template v-if="kind">
@@ -281,7 +395,7 @@ defineExpose({show})
               <div class="actions">
                 <el-button :disabled="saving" @click="close">取消</el-button>
                 <el-button native-type="submit" :type="decision === 'APPROVE' ? 'primary' : 'danger'"
-                  :loading="saving" :disabled="!canSubmit">确认{{ label(decision) }}</el-button>
+                  :class="{reject: decision === 'REJECT'}" :loading="saving" :disabled="!canSubmit">确认{{ label(decision) }}</el-button>
               </div>
             </template>
           </form>
@@ -294,9 +408,19 @@ defineExpose({show})
 <style scoped>
 .evidence { display: contents; color: var(--ink); overflow-wrap: anywhere; }
 .evidence :deep(.receipt-header) { padding: 10px 20px; margin: 0; height: auto; color: var(--ink); }
+.evidence :deep(.receipt-header button) { align-items: center; justify-content: center; height: 32px; }
+.reject {
+  --el-radio-button-checked-bg-color: #a83e21;
+  --el-radio-button-checked-border-color: #a83e21;
+  --el-button-bg-color: #a83e21;
+  --el-button-border-color: #a83e21;
+  --el-button-hover-bg-color: #8b341c;
+  --el-button-hover-border-color: #8b341c;
+}
 .heading { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .heading h2 ~ strong { margin-left: auto; }
 .outcome { background: #edf5f7; padding: 10px 12px; color: var(--ink); border-radius: 8px; margin: 0 0 12px; }
+.outcome.danger { background: #ffefe3; color: #9c430f; }
 form { gap: 12px; }
 form .actions { margin-top: 0; }
 form label { min-width: 0; }
